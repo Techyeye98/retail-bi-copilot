@@ -10,7 +10,7 @@ LOG_FILE = Path(__file__).resolve().parents[1] / os.getenv("AUDIT_LOG", "logs/au
 
 def log(event: str, **data):
     try:
-        LOG_FILE.parent.mkdir(exist_ok=True)
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
         row = {"time": datetime.now().isoformat(timespec="seconds"), "event": event, **data}
         with LOG_FILE.open("a", encoding="utf-8") as f:
             f.write(json.dumps(row, default=str) + "\n")
@@ -21,5 +21,10 @@ def log(event: str, **data):
 def read(last=200) -> list:
     if not LOG_FILE.exists():
         return []
-    lines = LOG_FILE.read_text(encoding="utf-8").splitlines()[-last:]
-    return [json.loads(x) for x in reversed(lines) if x.strip()]
+    rows = []
+    for line in reversed(LOG_FILE.read_text(encoding="utf-8", errors="replace").splitlines()[-last:]):
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:   # a half-written line (e.g. app closed while writing) is skipped
+            continue
+    return rows

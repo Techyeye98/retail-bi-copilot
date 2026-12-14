@@ -64,13 +64,6 @@ section[data-testid="stSidebar"] * {{ color: #C9D1E0; }}
 [data-testid="stSidebarHeader"] {{ padding-top: 1.4rem; padding-bottom: 1rem; }}
 [data-testid="stSidebarNavSeparator"] {{ border-color: #1C2740; }}
 section[data-testid="stSidebar"] .stButton > button {{ background: {NAVY_2}; border: 1px solid #26324D; }}
-.brand {{ display: flex; gap: 12px; align-items: center; padding: 2px 2px 14px; }}
-.brand .mark {{ width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; flex: 0 0 40px;
-    background: linear-gradient(135deg, {BLUE}, #1450a8); box-shadow: 0 6px 18px rgba(37,125,224,.35); }}
-.brand .mark .ms {{ color: #fff !important; font-size: 22px; }}
-.brand .name {{ font-family: 'Manrope', sans-serif; font-weight: 800; font-size: 1.02rem; color: #fff !important;
-    letter-spacing: -0.01em; line-height: 1.15; }}
-.brand .sub {{ font-size: 0.72rem; color: #7D89A3 !important; }}
 .status {{ background: {NAVY_2}; border: 1px solid #22304B; border-radius: 12px; padding: 12px 14px; margin-top: 8px; }}
 .status .t {{ font-size: 0.68rem; letter-spacing: .12em; text-transform: uppercase; color: #6F7C96 !important;
     font-weight: 600; margin-bottom: 8px; }}
@@ -78,6 +71,7 @@ section[data-testid="stSidebar"] .stButton > button {{ background: {NAVY_2}; bor
 .status .r b {{ color: #E8ECF4 !important; font-weight: 500; font-size: 0.78rem; text-align: right; }}
 .dot {{ width: 7px; height: 7px; border-radius: 50%; background: {GOOD}; display: inline-block; margin-right: 7px;
     animation: pulse 2.4s infinite; }}
+.dot.off {{ background: {CRITICAL}; animation: none; }}
 
 /* ---------- hero header ---------- */
 .hero {{ position: relative; overflow: hidden; border-radius: 18px; padding: 30px 34px; margin-bottom: 18px;

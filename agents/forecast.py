@@ -19,15 +19,25 @@ how reliable it is (based on MAPE), and one action for the business. Numbers are
 Use only these numbers."""
 
 
+METRICS = ("sales", "profit")
+MIN_MONTHS = 18          # 12 months to learn from + 6 months to test the model
+
+
 def monthly_series(metric="sales", region=None, category=None, db_path=None) -> pd.Series:
-    where = []
+    if metric not in METRICS:
+        raise ValueError(f"Unknown metric: {metric}. Use one of {', '.join(METRICS)}.")
+    where, params = [], []
     if region:
-        where.append(f"region = '{region}'")
+        where.append("region = ?")
+        params.append(region)
     if category:
-        where.append(f"category = '{category}'")
+        where.append("category = ?")
+        params.append(category)
     w = ("WHERE " + " AND ".join(where)) if where else ""
     df = run_query(f"SELECT strftime('%Y-%m', order_date) AS month, SUM({metric}) AS value "
-                   f"FROM orders {w} GROUP BY month ORDER BY month", db_path=db_path)
+                   f"FROM orders {w} GROUP BY month ORDER BY month", limit=1000, db_path=db_path, params=params)
+    if df.empty:
+        raise ValueError("No sales data found for this region / category.")
     s = df.set_index(pd.PeriodIndex(df["month"], freq="M"))["value"].astype(float)
     return s.asfreq("M", fill_value=0.0)
 
@@ -40,6 +50,8 @@ def _fit(s: pd.Series):
 
 def forecast(metric="sales", horizon=3, region=None, category=None, db_path=None) -> dict:
     s = monthly_series(metric, region, category, db_path)
+    if len(s) < MIN_MONTHS:
+        raise ValueError(f"Need at least {MIN_MONTHS} months of data to forecast, found {len(s)}.")
 
     # back-test: train without the last 6 months, compare with what really happened
     test = 6

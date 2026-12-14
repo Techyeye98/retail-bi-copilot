@@ -33,7 +33,7 @@ Bold wali lines sabse important hain.
 | **Plotly** | App ke interactive charts | Hover wale charts |
 | **matplotlib + fpdf2** | PDF report ka chart + PDF banana | |
 | **python-dotenv** | `.env` file se settings padhna | API key code mein nahi likhni padti |
-| **pytest** | Automated testing (19 tests) | |
+| **pytest** | Automated testing (35 tests) | |
 | **Gemini / Groq API** | Cloud LLM ka option | Ollama ki jagah use ho sakta hai |
 
 **Q: Itni saari libraries kyun?** Har library ek kaam ke liye best hai. Hum ne wheel dobara nahi banaya. Jaise forecast ke liye statsmodels standard hai, agents ke liye LangGraph.
@@ -140,7 +140,7 @@ Bina pooche 3 cheezein dhundhta hai:
 **Q: Power BI hai to Streamlit app kyun?**
 Power BI fixed sawaalon ke liye best hai (dashboard). Naye sawaal, forecast, AI summary aur approval wala workflow Power BI mein nahi hota. Isliye dono saath mein: **Power BI = dekhna, Copilot = poochna aur action**.
 
-**Q: Customer privacy?** Power BI wali CSV aur AI answers mein customer names nahi hain, sirf customer ID.
+**Q: Customer privacy?** Data load karte waqt hi customer names hata diye jaate hain, isliye na database mein hain, na Power BI CSV mein. Agents sirf customer ID dekhte hain.
 
 ---
 
@@ -164,7 +164,7 @@ Power BI fixed sawaalon ke liye best hai (dashboard). Naye sawaal, forecast, AI 
 
 **Q: Testing kaise ki?**
 2 level pe:
-1. **19 automated tests (pytest)** with a **fake LLM** (fixed answers deta hai). Isse har agent ka logic GPU ke bina, exact check hota hai. Jaise: DELETE block hota hai? Galat SQL ke baad retry hota hai? Galat number fact-check pakadta hai?
+1. **35 automated tests (pytest)** with a **fake LLM** (fixed answers deta hai). Isse har agent ka logic GPU ke bina, exact check hota hai. Jaise: DELETE block hota hai? Galat SQL ke baad retry hota hai? Galat number fact-check pakadta hai?
 2. **9 manual tests** real Qwen model ke saath app mein. Har answer ko direct SQL query se match kiya.
 
 **Q: Koi bug mila?**

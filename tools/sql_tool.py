@@ -18,13 +18,16 @@ def _connect(db_path=None):
     if not path.exists():
         raise FileNotFoundError(f"Database not found: {path}. Run: python data/load_data.py")
     # mode=ro opens the database read-only, a second safety layer after check_sql
-    return sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    # as_uri() also escapes spaces and "#" in Windows folder names such as C:\Users\First Last
+    return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
 
 
-def run_query(sql: str, limit: int = 500, db_path=None) -> pd.DataFrame:
+def run_query(sql: str, limit: int = 500, db_path=None, params=None) -> pd.DataFrame:
+    """params: values for ? placeholders, so user input is never pasted into the SQL text."""
     q = check_sql(sql)
     with _connect(db_path) as con:
-        return pd.read_sql_query(f"SELECT * FROM ({q}) LIMIT {limit}", con)
+        # the new line before ")" keeps a trailing "-- comment" from the LLM from hiding the LIMIT
+        return pd.read_sql_query(f"SELECT * FROM (\n{q}\n) LIMIT {int(limit)}", con, params=params)
 
 
 def get_schema(db_path=None) -> str:
@@ -58,7 +61,8 @@ def ensure_db():
         return
     csv = ROOT / "powerbi" / "orders_for_powerbi.csv"
     if not csv.exists():
-        raise FileNotFoundError("No database and no powerbi/orders_for_powerbi.csv. Run: python data/load_data.py")
-    DB_PATH.parent.mkdir(exist_ok=True)
+        raise FileNotFoundError("No database and no powerbi/orders_for_powerbi.csv. "
+                                "Run: python data/download_data.py, then python data/load_data.py")
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(DB_PATH) as con:
         pd.read_csv(csv).to_sql("orders", con, if_exists="replace", index=False)

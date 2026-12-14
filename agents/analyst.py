@@ -7,7 +7,7 @@ from tools.sql_tool import get_schema, run_query
 
 MAX_RETRIES = 2
 
-SQL_PROMPT = """You are a senior business data analyst. Write ONE SQLite query that answers the question.
+SQL_PROMPT = """You are an expert SQL analyst for a retail business. Write ONE SQLite query that answers the question.
 
 {schema}
 
@@ -15,7 +15,7 @@ Rules:
 - Only SELECT queries. Use only the table and columns above.
 - Dates are text 'YYYY-MM-DD': use strftime('%Y', order_date), strftime('%Y-%m', order_date).
 - Round money to 2 decimals. Give clear column aliases (e.g. total_sales).
-- Never return customer_name (privacy). Use customer_id if needed.
+- Customer names are not stored (privacy). Use customer_id when a customer is needed.
 - Profit is negative when there is a loss. "Highest loss" / "biggest loss" / "worst" means the most
   negative total: compute SUM(profit) per group (do NOT filter profit < 0) and ORDER BY it ASC.
 - "Top" / "best" / "highest sales or profit" means ORDER BY ... DESC.

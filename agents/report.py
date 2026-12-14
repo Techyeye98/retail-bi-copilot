@@ -126,11 +126,12 @@ def write_summary(f: dict, llm) -> dict:
 def _safe(text) -> str:
     """Built-in PDF fonts only know Latin-1, so replace fancy characters."""
     rep = {"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-",
-           "•": "-", "₹": "Rs ", "…": "...", "*": "", "#": ""}
+           "•": "-", "₹": "Rs ", "…": "...", "→": "->", "≈": "~", "≥": ">=", "≤": "<=", "✓": "",
+           "\u00a0": " ", "*": "", "#": ""}
     s = str(text)
     for a, b in rep.items():
         s = s.replace(a, b)
-    return s.encode("latin-1", "replace").decode("latin-1")
+    return s.encode("latin-1", "ignore").decode("latin-1")   # anything else is dropped, not shown as "?"
 
 
 def _chart_png(f: dict):

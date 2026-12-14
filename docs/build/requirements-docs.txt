@@ -1,0 +1,7 @@
+# Extra packages for rebuilding the report, slides and figures (not needed to run the app).
+# The PDF of the report also needs LibreOffice installed (https://www.libreoffice.org).
+python-docx>=1.1
+python-pptx>=1.0
+pypdf>=4.0
+matplotlib
+pillow

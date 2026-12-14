@@ -1,11 +1,11 @@
 # AI-602 Retail Sales BI Copilot: Folder Guide
 
-Kaunsa folder/file kya karta hai, simple language me. Sab kuch ready + tested hai (19 tests).
+Kaunsa folder/file kya karta hai, simple language me. Sab kuch ready + tested hai (35 tests).
 
 | Folder / File | Kya hai |
 | --- | --- |
 | `data/raw/` | Kaggle ka Superstore CSV |
-| `data/load_data.py` | CSV ko `data/sales.db` (SQLite, table `orders`) me convert karta hai |
+| `data/load_data.py` | CSV ko `data/sales.db` (SQLite, table `orders`) + Power BI CSV me convert karta hai, customer names hata ke |
 | `data/download_data.py` | Kaggle se CSV direct download (kagglehub) |
 | `powerbi/` | `dashboard.pbix` (2 pages), `exports/dashboard.pdf`, DAX measures, theme, privacy-safe CSV |
 | `knowledge/` | Company documents (discount policy, KPI glossary, 2018 targets, shipping/returns) jinpe RAG chalta hai |
@@ -20,11 +20,13 @@ Kaunsa folder/file kya karta hai, simple language me. Sab kuch ready + tested ha
 | `core/llm.py` | LLM switch: `.env` me `LLM_PROVIDER=ollama/groq/gemini` |
 | `core/guardrails.py` | Safety: DELETE, DROP, UPDATE jaisi queries block |
 | `core/audit.py` | Har plan, approval, rejection, agent run `logs/audit.jsonl` me likhta hai |
-| `app/streamlit_app.py` | Web app: 6 tabs (AI Copilot, Ask the Analyst, Forecast, Risk Alerts, Executive Report, Audit & Safety) |
+| `app/streamlit_app.py` | Web app: 7 pages (Overview, AI Copilot, Ask the Analyst, Forecast, Risk alerts, Executive report, Audit and safety) |
+| `app/ui.py` | App ka design (CSS, cards, header, chart theme) |
 | `reports/` | Report agent ke banaye hue PDF |
 | `logs/` | Audit log (auto banta hai) |
-| `tests/` | pytest tests (guardrails, analyst, forecast/risk, report, planner/HITL/RAG) |
-| `docs/` | Project report, PPT, screenshots (baad me) |
+| `tests/` | 35 pytest tests (guardrails, analyst, forecast/risk, report, planner/HITL/RAG, tools, app) |
+| `docs/` | Project report (.docx + .pdf), PPT, screenshots, viva Q&A |
+| `docs/build/` | Scripts jo diagrams, PPT aur report banate hain: `python docs/build/build_all.py` |
 | `DEPLOY.md` | Streamlit Cloud pe free deploy karne ke steps (Groq ke saath) |
 | `.env.example` | Settings ka sample. Copy karke `.env` banana |
 

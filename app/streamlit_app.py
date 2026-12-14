@@ -1,5 +1,6 @@
 """Retail Sales BI Copilot - run from the project folder:  python -m streamlit run app/streamlit_app.py"""
-import os
+import calendar
+import html
 import sys
 from pathlib import Path
 
@@ -19,12 +20,16 @@ from agents import risk as risk_agent
 from agents.analyst import ask
 from agents.planner import Copilot, describe
 from core import audit
-from core.llm import get_llm
+from core.llm import get_llm, settings
 from tools.sql_tool import ensure_db, get_kpis, run_query
 
 st.set_page_config(page_title="Retail Sales BI Copilot", page_icon=":material/insights:", layout="wide")
-ensure_db()
 ui.setup()
+try:
+    ensure_db()
+except Exception as e:   # no database and no CSV: explain what to run instead of showing a crash
+    st.error(f"The sales database is missing. {e}", icon=":material/database:")
+    st.stop()
 
 REGIONS = ["All", "Central", "East", "South", "West"]
 CATEGORIES = ["All", "Furniture", "Office Supplies", "Technology"]
@@ -58,6 +63,38 @@ def yearly():
 @st.cache_data
 def q(sql):
     return run_query(sql, limit=1000)
+
+
+@st.cache_data
+def row_count():
+    return int(run_query("SELECT COUNT(*) AS n FROM orders")["n"][0])
+
+
+def friendly_error(e: Exception) -> str:
+    """Turn a technical exception into a message a user can act on."""
+    text = f"{type(e).__name__}: {e}"
+    if isinstance(e, ValueError) and ".env" in str(e):
+        return str(e)
+    if any(w in text.lower() for w in ("connect", "refused", "timed out", "timeout", "unreachable")):
+        try:
+            provider, model = settings()
+        except ValueError as bad:
+            return str(bad)
+        if provider == "ollama":
+            return (f"Could not reach the local LLM ({model}). Start the Ollama app, run "
+                    f"`ollama pull {model}`, then try again.")
+        return f"Could not reach the {provider} API. Check the internet connection and the API key in .env."
+    return text
+
+
+def run_agent(label, fn, *args, **kwargs):
+    """Run an agent call; on failure show a clear error in the page instead of a crash, and return None."""
+    try:
+        return fn(*args, **kwargs)
+    except Exception as e:
+        audit.log("error", where=label, error=f"{type(e).__name__}: {e}")
+        st.error(f"{label} could not finish. {friendly_error(e)}", icon=":material/error:")
+        return None
 
 
 # ---------------- shared pieces ----------------
@@ -137,40 +174,45 @@ def loss_chart(df):
 # ---------------- pages ----------------
 def page_overview():
     k, y = kpis(), yearly().set_index("year")
-    cur, prev = y.loc["2017"], y.loc["2016"]
+    last, before = y.index[-1], y.index[-2]          # latest year in the data and the year before it
+    cur, prev = y.loc[last], y.loc[before]
     ch = lambda a, b: (a - b) / b * 100
-    m17, m16 = cur.profit / cur.sales * 100, prev.profit / prev.sales * 100
+    m_cur, m_prev = cur.profit / cur.sales * 100, prev.profit / prev.sales * 100
+    vs = f"{last} vs {before}"
+    growth = ch(cur.sales, prev.sales)
     ui.hero("Retail command centre", "Good insights start with good questions.",
             "One dashboard, six AI agents. Ask in plain English, forecast the next months, catch risks early "
             "and get a fact-checked report for management.", ico="insights", small=False,
-            facts=[("database", "Data", "Superstore 2014-2017"), ("table_rows", "Rows", f"{9994:,} order lines"),
+            facts=[("database", "Data", f"Superstore {y.index[0]}-{last}"),
+                   ("table_rows", "Rows", f"{row_count():,} order lines"),
                    ("smart_toy", "Agents", "6 working together"), ("shield", "Mode", "read-only + human approval")],
-            side=(ui.short_money(cur.sales), "Sales in 2017", f"▲ {ch(cur.sales, prev.sales):.1f}% vs 2016"))
+            side=(ui.short_money(cur.sales), f"Sales in {last}",
+                  f"{'▲' if growth >= 0 else '▼'} {abs(growth):.1f}% vs {before}"))
     margins = (y.profit / y.sales * 100).tolist()
     ui.kpi_cards([
-        ("Total sales", ui.money(k["sales"]), ch(cur.sales, prev.sales), "2017 vs 2016", "payments", "",
+        ("Total sales", ui.money(k["sales"]), ch(cur.sales, prev.sales), vs, "payments", "",
          y.sales.tolist()),
-        ("Total profit", ui.money(k["profit"]), ch(cur.profit, prev.profit), "2017 vs 2016", "savings", "green",
+        ("Total profit", ui.money(k["profit"]), ch(cur.profit, prev.profit), vs, "savings", "green",
          y.profit.tolist()),
-        ("Profit margin", f"{k['margin']:.1f}%", None, f"2017: {m17:.1f}%  ·  2016: {m16:.1f}%", "percent", "amber",
+        ("Profit margin", f"{k['margin']:.1f}%", None, f"{last}: {m_cur:.1f}%  ·  {before}: {m_prev:.1f}%", "percent", "amber",
          margins),
-        ("Orders", f"{k['orders']:,}", ch(cur.orders, prev.orders), "2017 vs 2016", "shopping_cart", "",
+        ("Orders", f"{k['orders']:,}", ch(cur.orders, prev.orders), vs, "shopping_cart", "",
          y.orders.tolist()),
-        ("Customers", f"{k['customers']:,}", ch(cur.customers, prev.customers), "2017 vs 2016", "group", "",
+        ("Customers", f"{k['customers']:,}", ch(cur.customers, prev.customers), vs, "group", "",
          y.customers.tolist()),
     ])
 
     c1, c2 = st.columns([3, 2], gap="medium")
     with c1, ui.card():
         m = q("SELECT strftime('%Y', order_date) AS year, CAST(strftime('%m', order_date) AS INTEGER) AS month, "
-              "ROUND(SUM(sales),2) AS sales FROM orders WHERE strftime('%Y', order_date) IN ('2016','2017') "
+              f"ROUND(SUM(sales),2) AS sales FROM orders WHERE strftime('%Y', order_date) IN ('{before}','{last}') "
               "GROUP BY year, month ORDER BY year, month")
-        m["month_name"] = pd.to_datetime(m["month"], format="%m").dt.strftime("%b")
+        m["month_name"] = m["month"].map(lambda i: calendar.month_abbr[int(i)])
         fig = px.line(m, x="month_name", y="sales", color="year", markers=True,
-                      color_discrete_map={"2017": ui.BLUE, "2016": ui.ORANGE},
-                      labels={"month_name": "", "sales": "", "year": ""}, title="Monthly sales, 2017 vs 2016")
+                      color_discrete_map={last: ui.BLUE, before: ui.ORANGE},
+                      labels={"month_name": "", "sales": "", "year": ""}, title=f"Monthly sales, {vs}")
         fig.update_layout(yaxis_tickformat="$,.0f")
-        fig.update_traces(fill="tozeroy", selector=dict(name="2017"), fillcolor="rgba(37,125,224,0.10)")
+        fig.update_traces(fill="tozeroy", selector=dict(name=last), fillcolor="rgba(37,125,224,0.10)")
         ui.chart(fig)
     with c2, ui.card():
         r = q("SELECT region, ROUND(SUM(profit),2) AS profit, ROUND(SUM(sales),2) AS sales FROM orders "
@@ -217,8 +259,9 @@ def page_overview():
         ("query_stats", "Analyst", "Text to SQL", "Answers any data question with a safe, read-only SQL query.", "analyst"),
         ("trending_up", "Forecast", "Holt-Winters", "Predicts the next months and checks its own accuracy.", "forecast"),
         ("radar", "Risk", "Early warning", "Finds sales drops, loss-making products and harmful discounts.", "risk"),
+        ("menu_book", "Knowledge", "RAG", "Answers policy and KPI questions from company documents, with sources.",
+         "copilot"),
         ("description", "Report", "Fact-checked", "Writes the executive summary and verifies every number.", "report"),
-        ("verified_user", "Audit", "Governance", "Safety rules and a log of everything the agents did.", "audit"),
     ])
     ui.footer()
 
@@ -244,11 +287,16 @@ def page_copilot():
     if go_btn:
         text = req.strip() or examples[0]
         st.session_state.pop("cop_out", None)
+        st.session_state.pop("cop_pending", None)
         with st.spinner("Planning..."):
-            st.session_state.cop_pending = cop.start(text)
-        if auto:
+            plan = run_agent("The planner", cop.start, text)
+        if plan and auto:
             with st.spinner("Agents are working..."):
-                st.session_state.cop_out = cop.approve(st.session_state.pop("cop_pending"))
+                out = run_agent("The agents", cop.approve, plan)
+            if out:
+                st.session_state.cop_out = out
+        elif plan:
+            st.session_state.cop_pending = plan
 
     pend = st.session_state.get("cop_pending")
     if pend:
@@ -263,9 +311,11 @@ def page_copilot():
             b1, b2, _ = st.columns([1, 1, 3])
             if b1.button("Approve and run", type="primary", width="stretch", disabled=not keep):
                 with st.spinner("Agents are working..."):
-                    st.session_state.cop_out = cop.approve(pend, plan=[pend["plan"][i] for i in sorted(keep)])
-                st.session_state.pop("cop_pending")
-                st.rerun()
+                    out = run_agent("The agents", cop.approve, pend, plan=[pend["plan"][i] for i in sorted(keep)])
+                if out:
+                    st.session_state.cop_out = out
+                    st.session_state.pop("cop_pending")
+                    st.rerun()
             if b2.button("Reject", width="stretch"):
                 cop.reject(pend, "rejected in app")
                 st.session_state.pop("cop_pending")
@@ -323,7 +373,8 @@ def page_analyst():
     examples = ["Total sales and profit by region", "Monthly sales trend in 2017", "Top 5 sub-categories by profit",
                 "Which states have the biggest loss?", "Average discount by category"]
     def pick():
-        st.session_state.pending = st.session_state.ex_pick
+        if st.session_state.ex_pick:
+            st.session_state.pending = st.session_state.ex_pick
         st.session_state.ex_pick = None
     st.pills("Examples", examples, key="ex_pick", on_change=pick, label_visibility="collapsed")
     for i, item in enumerate(st.session_state.history):
@@ -337,9 +388,11 @@ def page_analyst():
             st.write(question)
         with st.chat_message("assistant", avatar=":material/query_stats:"):
             with st.spinner("Writing and running SQL..."):
-                result = ask(question, load_llm())
-            show_analyst(result, key=f"h{len(st.session_state.history)}")
-        st.session_state.history.append(result)
+                result = run_agent("The Analyst agent", lambda: ask(question, load_llm()))
+            if result:
+                show_analyst(result, key=f"h{len(st.session_state.history)}")
+        if result:
+            st.session_state.history.append(result)
     if st.session_state.history and st.sidebar.button("Clear chat", width="stretch"):
         st.session_state.history = []
         st.rerun()
@@ -357,9 +410,11 @@ def page_forecast():
         run = f5.button("Run forecast", type="primary")
     if run:
         with st.spinner("Forecasting..."):
-            r = fc_agent.forecast(metric, horizon, None if region == "All" else region,
-                                  None if category == "All" else category)
-            st.session_state.fc = (r, fc_agent.explain(r, load_llm()))
+            r = run_agent("The Forecast agent", fc_agent.forecast, metric, horizon,
+                          None if region == "All" else region, None if category == "All" else category)
+            text = run_agent("The Forecast agent's explanation", lambda: fc_agent.explain(r, load_llm())) if r else None
+        if r:   # the chart and table still show if only the LLM explanation failed
+            st.session_state.fc = (r, text or "No explanation, the LLM could not be reached.")
     if "fc" in st.session_state:
         r, text = st.session_state.fc
         mape = r["mape"]
@@ -385,8 +440,10 @@ def page_risk():
               "year, loss-making products and discounts that destroy profit.", ico="radar")
     if st.button("Run risk scan", type="primary", icon=":material/radar:"):
         with st.spinner("Scanning..."):
-            f = risk_agent.scan()
-            st.session_state.risk = (f, risk_agent.summarize(f, load_llm()))
+            f = run_agent("The Risk agent", risk_agent.scan)
+            text = run_agent("The Risk agent's summary", lambda: risk_agent.summarize(f, load_llm())) if f else None
+        if f:
+            st.session_state.risk = (f, text or "No summary, the LLM could not be reached.")
     if "risk" not in st.session_state:
         return
     f, text = st.session_state.risk
@@ -395,7 +452,7 @@ def page_risk():
         ("Sales drops, last 12 months", str(len(f["drops"])), None, "region-months down 25%+ YoY", "trending_down", "red"),
         ("Loss-making sub-categories", str(len(f["loss_sub"])), None, ", ".join(f["loss_sub"]["sub_category"]),
          "inventory_2", "red"),
-        ("Biggest product loss", ui.money(f["loss_prod"]["profit"].min()), None,
+        ("Biggest product loss", ui.money(f["loss_prod"]["profit"].min()) if not f["loss_prod"].empty else "none", None,
          (f["loss_prod"]["product_name"].iloc[0][:32] + "…") if not f["loss_prod"].empty else "", "money_off", "red"),
         ("Profit turns negative at", f"{neg['discount_pct'].min()}%" if not neg.empty else "none", None,
          "discount, average per order line", "percent", "amber"),
@@ -433,7 +490,9 @@ def page_report():
         months = c1.slider("Forecast months in the report", 3, 6, 3)
         if c2.button("Generate report", type="primary", width="stretch"):
             with st.spinner("Collecting results and writing the summary..."):
-                st.session_state.report = report_agent.generate(load_llm(), horizon=months)
+                rep = run_agent("The Report agent", lambda: report_agent.generate(load_llm(), horizon=months))
+            if rep:
+                st.session_state.report = rep
     rep = st.session_state.get("report")
     if not rep:
         return
@@ -468,8 +527,9 @@ def page_audit():
         st.markdown('<div class="note">No actions logged yet. Use the AI Copilot first.</div>', unsafe_allow_html=True)
         return
     df = pd.DataFrame(rows)
-    cols = ["time", "event"] + [c for c in ("question", "agent", "planner", "ok", "reason") if c in df.columns]
-    st.dataframe(df[cols].astype(object).where(df[cols].notna(), ""), width="stretch", hide_index=True)
+    cols = ["time", "event"] + [c for c in ("question", "agent", "planner", "ok", "reason", "where", "error")
+                                 if c in df.columns]
+    st.dataframe(df[cols].astype(object).where(df[cols].notna(), "").astype(str), width="stretch", hide_index=True)
 
 
 # ---------------- navigation + sidebar ----------------
@@ -484,12 +544,15 @@ nav = st.navigation({
 })
 
 with st.sidebar:
-    provider = os.getenv("LLM_PROVIDER", "ollama")
-    model = os.getenv({"ollama": "OLLAMA_MODEL", "groq": "GROQ_MODEL", "gemini": "GEMINI_MODEL"}.get(provider, "X"), "")
+    try:
+        provider, model = settings()
+        llm_row, llm_dot = f"{provider} · {model}", "dot"
+    except ValueError:
+        llm_row, llm_dot = "not set, check .env", "dot off"
     st.logo(str(ROOT / "app" / "assets" / "logo.svg"), size="large")
 
     st.markdown(f'<div class="status"><div class="t">System status</div>'
-                f'<div class="r"><span><span class="dot"></span>LLM</span><b>{provider} · {model or "default"}</b></div>'
+                f'<div class="r"><span><span class="{llm_dot}"></span>LLM</span><b>{html.escape(llm_row)}</b></div>'
                 f'<div class="r"><span><span class="dot"></span>Database</span><b>read-only</b></div>'
                 f'<div class="r"><span><span class="dot"></span>Guardrails</span><b>on</b></div>'
                 f'<div class="r"><span><span class="dot"></span>Audit log</span><b>recording</b></div></div>',

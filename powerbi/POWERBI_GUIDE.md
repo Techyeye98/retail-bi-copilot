@@ -48,7 +48,7 @@ Page 2 pe bhi Year aur Region slicer (Page 1 ka slicer copy karo > paste > **Syn
 ## Step 6: Save aur export (5 min)
 1. **File > Save as** > `powerbi/dashboard.pbix`
 2. **File > Export > Export to PDF** > `powerbi/exports/dashboard.pdf`
-3. Dono pages ka screenshot (Win + Shift + S) > `powerbi/exports/page1.png`, `page2.png`
+3. (Optional) Dono pages ka screenshot (Win + Shift + S). Report aur PPT ki images `dashboard.pdf` se banti hain (`docs/build/assets/`), alag PNG zaroori nahi.
 
 Ye exports Streamlit app aur report/PPT me use honge.
 

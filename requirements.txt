@@ -3,8 +3,7 @@ pandas>=2.2
 numpy
 plotly
 python-dotenv
-langchain>=0.3
-langchain-community
+langchain-core
 langgraph
 langchain-ollama
 langchain-groq
