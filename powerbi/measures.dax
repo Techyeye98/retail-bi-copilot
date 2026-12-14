@@ -1,0 +1,31 @@
+-- ===== Date table: Modeling > New table, paste this =====
+Date =
+ADDCOLUMNS (
+    CALENDAR ( DATE ( 2014, 1, 1 ), DATE ( 2017, 12, 31 ) ),
+    "Year", YEAR ( [Date] ),
+    "Month No", MONTH ( [Date] ),
+    "Month", FORMAT ( [Date], "MMM" ),
+    "Year-Month", FORMAT ( [Date], "YYYY-MM" ),
+    "Quarter", "Q" & QUARTER ( [Date] )
+)
+
+-- ===== Measures: select the orders table > New measure, paste ONE at a time =====
+Total Sales = SUM ( orders[sales] )
+Total Profit = SUM ( orders[profit] )
+Profit Margin % = DIVIDE ( [Total Profit], [Total Sales] )
+Total Orders = DISTINCTCOUNT ( orders[order_id] )
+Customers = DISTINCTCOUNT ( orders[customer_id] )
+Avg Discount % = AVERAGE ( orders[discount] )
+Sales LY = CALCULATE ( [Total Sales], SAMEPERIODLASTYEAR ( 'Date'[Date] ) )
+YoY Sales % = DIVIDE ( [Total Sales] - [Sales LY], [Sales LY] )
+Loss Lines = CALCULATE ( COUNTROWS ( orders ), orders[profit] < 0 )
+
+-- ===== Calculated column: select orders table > New column =====
+Discount Band =
+SWITCH (
+    TRUE (),
+    orders[discount] = 0, "0%",
+    orders[discount] <= 0.2, "1-20%",
+    orders[discount] <= 0.4, "21-40%",
+    "Above 40%"
+)

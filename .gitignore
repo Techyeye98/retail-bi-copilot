@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+data/sales.db
+data/chroma/
+reports/*.pdf
+logs/
+.streamlit/secrets.toml
+data/raw/
